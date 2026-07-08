@@ -11,7 +11,7 @@ try:
 except ImportError:
     GSPREAD_OK = False
 
-st.set_page_config(page_title="Placement Report System", page_icon="🎓", layout="wide")
+st.set_page_config(page_title="Floated Company Tracking System", page_icon="🎓", layout="wide")
 
 SUPER_ADMIN_USER      = "jatin_123"
 SUPER_ADMIN_PASS_HASH = hashlib.sha256("jatin@123".encode()).hexdigest()
@@ -252,7 +252,7 @@ div[data-testid="stButton"]>button{border-radius:8px;font-weight:600;}
 
 # ─── LOGIN ────────────────────────────────────────────────────────────────────
 def page_login():
-    st.markdown('<div class="main-header"><h1>🎓 Placement Report System</h1><p>Login to continue</p></div>',
+    st.markdown('<div class="main-header"><h1>🎓 Floated Company Tracking System</h1><p>Login to continue</p></div>',
                 unsafe_allow_html=True)
     if not SHEETS_CONFIGURED:
         st.error("⚠️ Google Sheets not connected. Add credentials in Streamlit Cloud → Settings → Secrets. Data will NOT be saved permanently until this is configured.")
@@ -378,8 +378,22 @@ def user_mgmt_ui(users, singular, save_fn, reserved):
                         users[uname]["password"]=hash_password(pw2)
                         save_fn(users); st.success("Updated!"); st.rerun()
         with c4:
-            if st.button("🗑️ Remove",key=f"rm_{singular}_{uname}"):
-                del users[uname]; save_fn(users); st.success(f"Removed {uname}"); st.rerun()
+            confirm_key = f"confirm_rm_{singular}_{uname}"
+            if st.session_state.get(confirm_key):
+                # Show inline Yes/No
+                st.warning(f"Remove **{ud['name']}**?")
+                y,n = st.columns(2)
+                with y:
+                    if st.button("✅ Yes", key=f"yes_{singular}_{uname}", use_container_width=True, type="primary"):
+                        del users[uname]; save_fn(users)
+                        st.session_state.pop(confirm_key, None)
+                        st.success(f"Removed {ud['name']}"); st.rerun()
+                with n:
+                    if st.button("❌ No", key=f"no_{singular}_{uname}", use_container_width=True):
+                        st.session_state.pop(confirm_key, None); st.rerun()
+            else:
+                if st.button("🗑️ Remove", key=f"rm_{singular}_{uname}", use_container_width=True):
+                    st.session_state[confirm_key] = True; st.rerun()
         st.divider()
 
 def page_manage_managers():
