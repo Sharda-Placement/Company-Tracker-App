@@ -1,4 +1,4 @@
-# 🎓 Company Tracker System
+# 🎓 Placement Report System
 
 Multi-manager placement data entry portal with Google Sheets integration.
 
