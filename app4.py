@@ -28,9 +28,7 @@ st.set_page_config(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 SUPER_ADMIN_USER = "jatin_123"
-SUPER_ADMIN_PASS_HASH = hashlib.sha256(
-    "jatin@123".encode()
-).hexdigest()
+SUPER_ADMIN_PASS_HASH = hashlib.sha256("jatin@123".encode()).hexdigest()
 
 SCHOOL_OPTIONS = [
     "SAHS", "SAS", "SBS", "SBSR", "SDAP",
@@ -52,6 +50,10 @@ PARTICIPATION_ROUNDS = [
 
 TOKEN_SECRET = "placement_app_secret_2024_xK9#mP"
 
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# DATA HEADERS
+# ═══════════════════════════════════════════════════════════════════════════════
 
 DATA_HEADERS = [
     "Manager Name",
@@ -102,7 +104,7 @@ def hash_password(pw):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# GOOGLE SHEETS — SINGLE SOURCE OF TRUTH
+# GOOGLE SHEETS
 # ═══════════════════════════════════════════════════════════════════════════════
 
 @st.cache_resource(show_spinner=False)
@@ -112,6 +114,7 @@ def _get_client():
         return None
 
     try:
+
         creds = Credentials.from_service_account_info(
             dict(st.secrets["gcp_service_account"]),
             scopes=[
@@ -144,10 +147,7 @@ def _get_all_worksheets():
             st.secrets["google_sheet"]["sheet_id"]
         )
 
-        titles = [
-            ws.title
-            for ws in sh.worksheets()
-        ]
+        titles = [ws.title for ws in sh.worksheets()]
 
         def get_or_create(title, headers):
 
@@ -156,10 +156,7 @@ def _get_all_worksheets():
                 ws = sh.add_worksheet(
                     title=title,
                     rows=2000,
-                    cols=max(
-                        50,
-                        len(headers) + 5
-                    )
+                    cols=max(50, len(headers) + 5)
                 )
 
                 ws.append_row(headers)
@@ -173,46 +170,23 @@ def _get_all_worksheets():
 
         ws_mgr = get_or_create(
             "Managers",
-            [
-                "username",
-                "name",
-                "password"
-            ]
+            ["username", "name", "password"]
         )
-
 
         ws_adm = get_or_create(
             "Admins",
-            [
-                "username",
-                "name",
-                "password"
-            ]
+            ["username", "name", "password"]
         )
-
 
         ws_data = get_or_create(
             "PlacementData",
             DATA_HEADERS
         )
 
-
-        return (
-            sh,
-            ws_mgr,
-            ws_adm,
-            ws_data
-        )
-
+        return sh, ws_mgr, ws_adm, ws_data
 
     except Exception:
-
-        return (
-            None,
-            None,
-            None,
-            None
-        )
+        return None, None, None, None
 
 
 def _ws_mgr():
@@ -228,7 +202,7 @@ def _ws_data():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# GOOGLE SHEETS CONFIGURATION CHECK
+# CHECK GOOGLE SHEETS CONFIGURATION
 # ═══════════════════════════════════════════════════════════════════════════════
 
 SHEETS_CONFIGURED = False
@@ -247,13 +221,10 @@ except Exception:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# CACHED READS
+# LOAD USERS
 # ═══════════════════════════════════════════════════════════════════════════════
 
-@st.cache_data(
-    ttl=60,
-    show_spinner=False
-)
+@st.cache_data(ttl=60, show_spinner=False)
 def load_users():
 
     ws = _ws_mgr()
@@ -266,14 +237,11 @@ def load_users():
         rows = ws.get_all_records()
 
         return {
-            r["username"]:
-            {
+            r["username"]: {
                 "name": r["name"],
                 "password": r["password"]
             }
-
             for r in rows
-
             if r.get("username")
         }
 
@@ -282,10 +250,11 @@ def load_users():
         return {}
 
 
-@st.cache_data(
-    ttl=60,
-    show_spinner=False
-)
+# ═══════════════════════════════════════════════════════════════════════════════
+# LOAD ADMINS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+@st.cache_data(ttl=60, show_spinner=False)
 def load_admins():
 
     ws = _ws_adm()
@@ -298,14 +267,11 @@ def load_admins():
         rows = ws.get_all_records()
 
         return {
-            r["username"]:
-            {
+            r["username"]: {
                 "name": r["name"],
                 "password": r["password"]
             }
-
             for r in rows
-
             if r.get("username")
         }
 
@@ -314,10 +280,11 @@ def load_admins():
         return {}
 
 
-@st.cache_data(
-    ttl=30,
-    show_spinner=False
-)
+# ═══════════════════════════════════════════════════════════════════════════════
+# LOAD PLACEMENT DATA
+# ═══════════════════════════════════════════════════════════════════════════════
+
+@st.cache_data(ttl=30, show_spinner=False)
 def load_data():
 
     ws = _ws_data()
@@ -329,10 +296,7 @@ def load_data():
 
         rows = ws.get_all_records()
 
-        return [
-            dict(r)
-            for r in rows
-        ]
+        return [dict(r) for r in rows]
 
     except Exception:
 
@@ -340,7 +304,7 @@ def load_data():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SAVE FUNCTIONS
+# SAVE USERS
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def save_users(users: dict):
@@ -355,23 +319,14 @@ def save_users(users: dict):
         ws.clear()
 
         ws.append_row(
-            [
-                "username",
-                "name",
-                "password"
-            ]
+            ["username", "name", "password"]
         )
 
         if users:
 
             ws.append_rows(
                 [
-                    [
-                        u,
-                        d["name"],
-                        d["password"]
-                    ]
-
+                    [u, d["name"], d["password"]]
                     for u, d in users.items()
                 ]
             )
@@ -385,6 +340,10 @@ def save_users(users: dict):
         )
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# SAVE ADMINS
+# ═══════════════════════════════════════════════════════════════════════════════
+
 def save_admins(admins: dict):
 
     ws = _ws_adm()
@@ -397,23 +356,14 @@ def save_admins(admins: dict):
         ws.clear()
 
         ws.append_row(
-            [
-                "username",
-                "name",
-                "password"
-            ]
+            ["username", "name", "password"]
         )
 
         if admins:
 
             ws.append_rows(
                 [
-                    [
-                        u,
-                        d["name"],
-                        d["password"]
-                    ]
-
+                    [u, d["name"], d["password"]]
                     for u, d in admins.items()
                 ]
             )
@@ -427,10 +377,15 @@ def save_admins(admins: dict):
         )
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# SAVE DATA
+# ═══════════════════════════════════════════════════════════════════════════════
+
 def save_data(data: list):
 
     """
-    Full rewrite — used for edit/delete.
+    Full rewrite.
+    Used for edit/delete.
     """
 
     ws = _ws_data()
@@ -442,9 +397,7 @@ def save_data(data: list):
 
         ws.clear()
 
-        ws.append_row(
-            DATA_HEADERS
-        )
+        ws.append_row(DATA_HEADERS)
 
         if data:
 
@@ -453,17 +406,12 @@ def save_data(data: list):
             for h in DATA_HEADERS:
 
                 if h not in df.columns:
-
                     df[h] = ""
 
-            df = df[
-                DATA_HEADERS
-            ]
+            df = df[DATA_HEADERS]
 
             ws.append_rows(
-                df.astype(str)
-                .values
-                .tolist()
+                df.astype(str).values.tolist()
             )
 
         load_data.clear()
@@ -475,10 +423,15 @@ def save_data(data: list):
         )
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# PUSH SINGLE ROW
+# ═══════════════════════════════════════════════════════════════════════════════
+
 def push_row(row: dict):
 
     """
-    Append single new row — fast path.
+    Append single new row.
+    Fast path.
     """
 
     ws = _ws_data()
@@ -490,13 +443,7 @@ def push_row(row: dict):
 
         ws.append_row(
             [
-                str(
-                    row.get(
-                        h,
-                        ""
-                    )
-                )
-
+                str(row.get(h, ""))
                 for h in DATA_HEADERS
             ]
         )
@@ -510,14 +457,15 @@ def push_row(row: dict):
         )
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# SUPER ADMIN CHECK
+# ═══════════════════════════════════════════════════════════════════════════════
+
 def is_super_admin():
 
     return (
-        st.session_state.get(
-            "username"
-        )
-        ==
-        SUPER_ADMIN_USER
+        st.session_state.get("username")
+        == SUPER_ADMIN_USER
     )
 
 
@@ -531,11 +479,7 @@ def _make_token(
     page=""
 ):
 
-    msg = (
-        f"{username}:"
-        f"{role}:"
-        f"{page}"
-    )
+    msg = f"{username}:{role}:{page}"
 
     sig = hmac.new(
         TOKEN_SECRET.encode(),
@@ -544,10 +488,7 @@ def _make_token(
     ).hexdigest()[:16]
 
     return (
-        f"{username}:"
-        f"{role}:"
-        f"{page}:"
-        f"{sig}"
+        f"{username}:{role}:{page}:{sig}"
     )
 
 
@@ -559,11 +500,7 @@ def _verify_token(token):
 
         if len(parts) != 4:
 
-            return (
-                None,
-                None,
-                None
-            )
+            return None, None, None
 
         username, role, page, sig = parts
 
@@ -578,21 +515,13 @@ def _verify_token(token):
             expected
         ):
 
-            return (
-                username,
-                role,
-                page
-            )
+            return username, role, page
 
     except Exception:
 
         pass
 
-    return (
-        None,
-        None,
-        None
-    )
+    return None, None, None
 
 
 def _default_page(role):
@@ -610,7 +539,7 @@ def _default_page(role):
 def _update_token():
 
     """
-    Call this whenever page changes.
+    Update URL token whenever page changes.
     """
 
     if st.session_state.get(
@@ -625,7 +554,7 @@ def _update_token():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SESSION STATE
+# SESSION STATE INITIALIZATION
 # ═══════════════════════════════════════════════════════════════════════════════
 
 for k, v in {
@@ -735,104 +664,47 @@ st.markdown(
 <style>
 
 .main-header{
-
-background:
-linear-gradient(
-135deg,
-#1e3a5f,
-#2d6a9f
-);
-
-color:white;
-
-padding:
-1.5rem 2rem;
-
-border-radius:
-12px;
-
-margin-bottom:
-1.5rem;
-
-text-align:
-center;
-
+    background:linear-gradient(135deg,#1e3a5f,#2d6a9f);
+    color:white;
+    padding:1.5rem 2rem;
+    border-radius:12px;
+    margin-bottom:1.5rem;
+    text-align:center;
 }
 
 .main-header h1{
-
-margin:0;
-
-font-size:
-2rem;
-
+    margin:0;
+    font-size:2rem;
 }
 
 .main-header p{
-
-margin:
-.3rem 0 0;
-
-opacity:
-.85;
-
+    margin:.3rem 0 0;
+    opacity:.85;
 }
 
 .metric-box{
-
-background:
-linear-gradient(
-135deg,
-#f0f6ff,
-#e8f0fe
-);
-
-border-radius:
-10px;
-
-padding:
-1rem;
-
-text-align:
-center;
-
-border:
-1px solid #c5d8f5;
-
+    background:linear-gradient(135deg,#f0f6ff,#e8f0fe);
+    border-radius:10px;
+    padding:1rem;
+    text-align:center;
+    border:1px solid #c5d8f5;
 }
 
 .metric-box h3{
-
-margin:0;
-
-color:
-#1e3a5f;
-
-font-size:
-2rem;
-
+    margin:0;
+    color:#1e3a5f;
+    font-size:2rem;
 }
 
 .metric-box p{
-
-margin:0;
-
-color:
-#5a7fa5;
-
-font-size:
-.85rem;
-
+    margin:0;
+    color:#5a7fa5;
+    font-size:.85rem;
 }
 
 div[data-testid="stButton"]>button{
-
-border-radius:
-8px;
-
-font-weight:
-600;
-
+    border-radius:8px;
+    font-weight:600;
 }
 
 </style>
@@ -843,7 +715,7 @@ font-weight:
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # LOGIN
-# AUTOMATIC ROLE DETECTION
+# AUTOMATIC ADMIN / MANAGER DETECTION
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def page_login():
@@ -878,17 +750,22 @@ def page_login():
         )
 
 
+        # USERNAME
         user = st.text_input(
-            "Username"
+            "Username",
+            placeholder="Enter your username"
         )
 
 
+        # PASSWORD
         pw = st.text_input(
             "Password",
-            type="password"
+            type="password",
+            placeholder="Enter your password"
         )
 
 
+        # LOGIN BUTTON
         if st.button(
             "🚀 Login",
             use_container_width=True,
@@ -896,38 +773,31 @@ def page_login():
         ):
 
 
+            # CHECK EMPTY FIELDS
             if not user or not pw:
 
                 st.error(
-                    "Please enter both username and password."
+                    "❌ Please enter both username and password."
                 )
 
                 return
 
 
-            password_hash = hash_password(
+            # HASH PASSWORD
+            entered_password_hash = hash_password(
                 pw
             )
 
 
-            # Load both user types
-            admins = load_admins()
-
-            users = load_users()
-
-
             # ═══════════════════════════════════════════
-            # 1. SUPER ADMIN
+            # 1. CHECK SUPER ADMIN
             # ═══════════════════════════════════════════
 
             if (
                 user == SUPER_ADMIN_USER
-
                 and
-
-                password_hash
-                ==
-                SUPER_ADMIN_PASS_HASH
+                entered_password_hash
+                == SUPER_ADMIN_PASS_HASH
             ):
 
                 st.session_state.update(
@@ -958,100 +828,110 @@ def page_login():
 
 
             # ═══════════════════════════════════════════
-            # 2. ADMIN
-            # ═══════════════════════════════════════════
-
-            elif (
-
-                user in admins
-
-                and
-
-                admins[user]["password"]
-                ==
-                password_hash
-
-            ):
-
-                st.session_state.update(
-
-                    logged_in=True,
-
-                    role="admin",
-
-                    username=user,
-
-                    page="admin_home"
-
-                )
-
-
-                st.query_params["t"] = _make_token(
-
-                    user,
-
-                    "admin",
-
-                    "admin_home"
-
-                )
-
-
-                st.rerun()
-
-
-            # ═══════════════════════════════════════════
-            # 3. MANAGER
-            # ═══════════════════════════════════════════
-
-            elif (
-
-                user in users
-
-                and
-
-                users[user]["password"]
-                ==
-                password_hash
-
-            ):
-
-                st.session_state.update(
-
-                    logged_in=True,
-
-                    role="manager",
-
-                    username=user,
-
-                    page="manager_home"
-
-                )
-
-
-                st.query_params["t"] = _make_token(
-
-                    user,
-
-                    "manager",
-
-                    "manager_home"
-
-                )
-
-
-                st.rerun()
-
-
-            # ═══════════════════════════════════════════
-            # 4. INVALID LOGIN
+            # 2. CHECK ADMIN
             # ═══════════════════════════════════════════
 
             else:
 
-                st.error(
-                    "❌ Invalid username or password."
-                )
+                admins = load_admins()
+
+
+                if (
+
+                    user in admins
+
+                    and
+
+                    admins[user]["password"]
+                    == entered_password_hash
+
+                ):
+
+
+                    st.session_state.update(
+
+                        logged_in=True,
+
+                        role="admin",
+
+                        username=user,
+
+                        page="admin_home"
+
+                    )
+
+
+                    st.query_params["t"] = _make_token(
+
+                        user,
+
+                        "admin",
+
+                        "admin_home"
+
+                    )
+
+
+                    st.rerun()
+
+
+                # ═══════════════════════════════════════
+                # 3. CHECK MANAGER
+                # ═══════════════════════════════════════
+
+                else:
+
+                    users = load_users()
+
+
+                    if (
+
+                        user in users
+
+                        and
+
+                        users[user]["password"]
+                        == entered_password_hash
+
+                    ):
+
+
+                        st.session_state.update(
+
+                            logged_in=True,
+
+                            role="manager",
+
+                            username=user,
+
+                            page="manager_home"
+
+                        )
+
+
+                        st.query_params["t"] = _make_token(
+
+                            user,
+
+                            "manager",
+
+                            "manager_home"
+
+                        )
+
+
+                        st.rerun()
+
+
+                    # ═══════════════════════════════════
+                    # 4. INVALID LOGIN
+                    # ═══════════════════════════════════
+
+                    else:
+
+                        st.error(
+                            "❌ Invalid username or password."
+                        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1062,17 +942,13 @@ def render_sidebar():
 
     role = st.session_state.role
 
-
     lbl = {
 
-        "super_admin":
-        "Super Admin",
+        "super_admin": "Super Admin",
 
-        "admin":
-        "Admin",
+        "admin": "Admin",
 
-        "manager":
-        "Manager"
+        "manager": "Manager"
 
     }.get(
         role,
@@ -1093,14 +969,15 @@ def render_sidebar():
         st.divider()
 
 
-        # ═══════════════════════════════════════════
+        # ═══════════════════════════════════════════════
         # ADMIN SIDEBAR
-        # ═══════════════════════════════════════════
+        # ═══════════════════════════════════════════════
 
         if role in (
             "super_admin",
             "admin"
         ):
+
 
             for pg, ic, tx in [
 
@@ -1124,6 +1001,7 @@ def render_sidebar():
 
             ]:
 
+
                 if st.button(
                     f"{ic} {tx}",
                     use_container_width=True
@@ -1136,6 +1014,7 @@ def render_sidebar():
                     st.rerun()
 
 
+            # SUPER ADMIN ONLY
             if role == "super_admin":
 
                 if st.button(
@@ -1152,6 +1031,7 @@ def render_sidebar():
                     st.rerun()
 
 
+            # REFRESH DATA
             if st.button(
                 "🔄 Refresh Data",
                 use_container_width=True
@@ -1164,11 +1044,12 @@ def render_sidebar():
                 st.rerun()
 
 
-        # ═══════════════════════════════════════════
+        # ═══════════════════════════════════════════════
         # MANAGER SIDEBAR
-        # ═══════════════════════════════════════════
+        # ═══════════════════════════════════════════════
 
         else:
+
 
             for pg, ic, tx in [
 
@@ -1192,6 +1073,7 @@ def render_sidebar():
 
             ]:
 
+
                 if st.button(
                     f"{ic} {tx}",
                     use_container_width=True
@@ -1207,6 +1089,7 @@ def render_sidebar():
         st.divider()
 
 
+        # LOGOUT
         if st.button(
             "🚪 Logout",
             use_container_width=True
@@ -1237,10 +1120,13 @@ def page_admin_home():
 
 
     st.markdown(
+
         f'<div class="main-header">'
         f'<h1>🏠 {lbl} Dashboard</h1>'
         f'</div>',
+
         unsafe_allow_html=True
+
     )
 
 
@@ -1258,6 +1144,7 @@ def page_admin_home():
     c1, c2, c3, c4 = st.columns(4)
 
 
+    # MANAGERS
     with c1:
 
         st.markdown(
@@ -1272,6 +1159,7 @@ def page_admin_home():
         )
 
 
+    # TOTAL ENTRIES
     with c2:
 
         st.markdown(
@@ -1286,6 +1174,7 @@ def page_admin_home():
         )
 
 
+    # TOTAL SELECTIONS
     with c3:
 
         s = (
@@ -1296,7 +1185,8 @@ def page_admin_home():
 
             if not df.empty
             and
-            "Final Selection" in df.columns
+            "Final Selection"
+            in df.columns
 
             else 0
 
@@ -1315,6 +1205,7 @@ def page_admin_home():
         )
 
 
+    # COMPANIES
     with c4:
 
         c = (
@@ -1323,7 +1214,8 @@ def page_admin_home():
 
             if not df.empty
             and
-            "Company Name" in df.columns
+            "Company Name"
+            in df.columns
 
             else 0
 
@@ -1405,6 +1297,7 @@ def user_mgmt_ui(
     reserved
 ):
 
+
     st.subheader(
         f"➕ Add New {singular}"
     )
@@ -1413,6 +1306,7 @@ def user_mgmt_ui(
     with st.form(
         f"add_{singular}"
     ):
+
 
         c1, c2, c3 = st.columns(3)
 
@@ -1449,13 +1343,8 @@ def user_mgmt_ui(
 
         ):
 
-            if (
-                not nu
-                or
-                not nn
-                or
-                not np_
-            ):
+
+            if not nu or not nn or not np_:
 
                 st.error(
                     "All fields required."
@@ -1477,8 +1366,7 @@ def user_mgmt_ui(
 
                 users[nu] = {
 
-                    "name":
-                    nn,
+                    "name": nn,
 
                     "password":
                     hash_password(np_)
@@ -1486,15 +1374,12 @@ def user_mgmt_ui(
                 }
 
 
-                save_fn(
-                    users
-                )
+                save_fn(users)
 
 
                 st.success(
 
-                    f"✅ {singular} "
-                    f"'{nn}' added!"
+                    f"✅ {singular} '{nn}' added!"
 
                 )
 
@@ -1517,6 +1402,7 @@ def user_mgmt_ui(
     for uname, ud in list(
         users.items()
     ):
+
 
         c1, c2, c3, c4 = st.columns(
             [2, 2, 1, 1]
@@ -1564,6 +1450,7 @@ def user_mgmt_ui(
 
                 ):
 
+
                     if pw2:
 
                         users[uname][
@@ -1573,15 +1460,11 @@ def user_mgmt_ui(
                         )
 
 
-                        save_fn(
-                            users
-                        )
-
+                        save_fn(users)
 
                         st.success(
                             "Updated!"
                         )
-
 
                         st.rerun()
 
@@ -1589,9 +1472,7 @@ def user_mgmt_ui(
         with c4:
 
             confirm_key = (
-                f"confirm_rm_"
-                f"{singular}_"
-                f"{uname}"
+                f"confirm_rm_{singular}_{uname}"
             )
 
 
@@ -1599,8 +1480,11 @@ def user_mgmt_ui(
                 confirm_key
             ):
 
+
                 st.warning(
+
                     f"Remove **{ud['name']}**?"
+
                 )
 
 
@@ -1622,11 +1506,10 @@ def user_mgmt_ui(
 
                     ):
 
+
                         del users[uname]
 
-                        save_fn(
-                            users
-                        )
+                        save_fn(users)
 
 
                         st.session_state.pop(
@@ -1656,15 +1539,21 @@ def user_mgmt_ui(
 
                     ):
 
+
                         st.session_state.pop(
+
                             confirm_key,
+
                             None
+
                         )
+
 
                         st.rerun()
 
 
             else:
+
 
                 if st.button(
 
@@ -1677,15 +1566,21 @@ def user_mgmt_ui(
 
                 ):
 
+
                     st.session_state[
                         confirm_key
                     ] = True
+
 
                     st.rerun()
 
 
         st.divider()
 
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MANAGE MANAGERS
+# ═══════════════════════════════════════════════════════════════════════════════
 
 def page_manage_managers():
 
@@ -1718,6 +1613,10 @@ def page_manage_managers():
 
     )
 
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MANAGE ADMINS
+# ═══════════════════════════════════════════════════════════════════════════════
 
 def page_manage_admins():
 
@@ -1752,7 +1651,7 @@ def page_manage_admins():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# DATA ENTRY
+# DATA ENTRY FORM
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def data_entry_form(
@@ -1784,6 +1683,11 @@ def data_entry_form(
         "entry_form"
     ):
 
+
+        # ═══════════════════════════════════════════════
+        # BASIC INFORMATION
+        # ═══════════════════════════════════════════════
+
         st.subheader(
             "👤 Basic Information"
         )
@@ -1811,9 +1715,8 @@ def data_entry_form(
 
             if _rl == "manager"
 
-            else
+            else (
 
-            (
                 load_admins()
                 .get(
                     _un,
@@ -1853,8 +1756,11 @@ def data_entry_form(
             fd = (
 
                 datetime.strptime(
+
                     p["Floated Date"],
+
                     "%Y-%m-%d"
+
                 ).date()
 
                 if p.get(
@@ -1896,12 +1802,10 @@ def data_entry_form(
                 fb.index(
                     p["Floated By"]
                 )
-
                 if p.get(
                     "Floated By"
                 )
                 in fb
-
                 else 0
 
             )
@@ -1930,12 +1834,10 @@ def data_entry_form(
                 ot.index(
                     p["Opportunity Type"]
                 )
-
                 if p.get(
                     "Opportunity Type"
                 )
                 in ot
-
                 else 0
 
             )
@@ -1964,16 +1866,18 @@ def data_entry_form(
                 bt.index(
                     p["Batch"]
                 )
-
                 if p.get(
                     "Batch"
                 )
                 in bt
-
                 else 0
 
             )
 
+
+        # ═══════════════════════════════════════════════
+        # COMPANY DETAILS
+        # ═══════════════════════════════════════════════
 
         st.subheader(
             "🏢 Company Details"
@@ -2016,12 +1920,10 @@ def data_entry_form(
                 cn.index(
                     p["Core/Non-Core"]
                 )
-
                 if p.get(
                     "Core/Non-Core"
                 )
                 in cn
-
                 else 0
 
             )
@@ -2075,6 +1977,10 @@ def data_entry_form(
             )
 
 
+        # ═══════════════════════════════════════════════
+        # SCHOOL PROGRAM SPECIALIZATION
+        # ═══════════════════════════════════════════════
+
         st.subheader(
 
             "🏫 School, Program & Specialization"
@@ -2086,8 +1992,7 @@ def data_entry_form(
 
             [
                 s.strip()
-                for s in
-                p["School"].split(",")
+                for s in p["School"].split(",")
             ]
 
             if p.get(
@@ -2103,8 +2008,7 @@ def data_entry_form(
 
             [
                 s.strip()
-                for s in
-                p["Program"].split(",")
+                for s in p["Program"].split(",")
             ]
 
             if p.get(
@@ -2167,6 +2071,10 @@ def data_entry_form(
 
             )
 
+
+        # ═══════════════════════════════════════════════
+        # CTC & STATUS
+        # ═══════════════════════════════════════════════
 
         st.subheader(
             "💰 CTC & Status"
@@ -2243,12 +2151,10 @@ def data_entry_form(
                 cs.index(
                     p["Company Current Status"]
                 )
-
                 if p.get(
                     "Company Current Status"
                 )
                 in cs
-
                 else 0
 
             )
@@ -2259,8 +2165,11 @@ def data_entry_form(
             _pos_val = str(
 
                 p.get(
+
                     "No. of Positions",
+
                     "Not Described"
+
                 )
 
             )
@@ -2333,15 +2242,13 @@ def data_entry_form(
 
                 step=1,
 
-                value=int(
-
+                value=
+                int(
                     p.get(
                         "No. of Registrations",
                         0
                     )
-
                     or 0
-
                 )
 
             )
@@ -2351,9 +2258,7 @@ def data_entry_form(
 
             datetime.strptime(
 
-                p[
-                    "Interview Date"
-                ],
+                p["Interview Date"],
 
                 "%Y-%m-%d"
 
@@ -2377,6 +2282,10 @@ def data_entry_form(
         )
 
 
+        # ═══════════════════════════════════════════════
+        # PARTICIPATIONS & SHORTLISTINGS
+        # ═══════════════════════════════════════════════
+
         st.subheader(
 
             "📊 Participations & Shortlistings"
@@ -2386,6 +2295,7 @@ def data_entry_form(
 
         parts = {}
 
+
         c5 = st.columns(5)
 
 
@@ -2394,6 +2304,7 @@ def data_entry_form(
             PARTICIPATION_ROUNDS
 
         ):
+
 
             with c5[i]:
 
@@ -2410,23 +2321,23 @@ def data_entry_form(
 
                     step=1,
 
-                    value=int(
-
+                    value=
+                    int(
                         p.get(
                             k,
                             0
                         )
-
                         or 0
-
                     ),
 
-                    key=f"p{i}"
+                    key=
+                    f"p{i}"
 
                 )
 
 
         shorts = {}
+
 
         c5b = st.columns(5)
 
@@ -2436,6 +2347,7 @@ def data_entry_form(
             PARTICIPATION_ROUNDS
 
         ):
+
 
             with c5b[i]:
 
@@ -2452,21 +2364,24 @@ def data_entry_form(
 
                     step=1,
 
-                    value=int(
-
+                    value=
+                    int(
                         p.get(
                             k,
                             0
                         )
-
                         or 0
-
                     ),
 
-                    key=f"s{i}"
+                    key=
+                    f"s{i}"
 
                 )
 
+
+        # ═══════════════════════════════════════════════
+        # SELECTIONS & OFFERS
+        # ═══════════════════════════════════════════════
 
         st.subheader(
 
@@ -2496,12 +2411,10 @@ def data_entry_form(
                 se.index(
                     p["Selection Confirmation Email"]
                 )
-
                 if p.get(
                     "Selection Confirmation Email"
                 )
                 in se
-
                 else 1
 
             )
@@ -2517,15 +2430,13 @@ def data_entry_form(
 
                 step=1,
 
-                value=int(
-
+                value=
+                int(
                     p.get(
                         "Final Selection",
                         0
                     )
-
                     or 0
-
                 )
 
             )
@@ -2541,15 +2452,13 @@ def data_entry_form(
 
                 step=1,
 
-                value=int(
-
+                value=
+                int(
                     p.get(
                         "Offer Letters Received",
                         0
                     )
-
                     or 0
-
                 )
 
             )
@@ -2565,15 +2474,13 @@ def data_entry_form(
 
                 step=1,
 
-                value=int(
-
+                value=
+                int(
                     p.get(
                         "Candidates Joined",
                         0
                     )
-
                     or 0
-
                 )
 
             )
@@ -2608,7 +2515,12 @@ def data_entry_form(
         )
 
 
+    # ═══════════════════════════════════════════════
+    # SAVE ENTRY
+    # ═══════════════════════════════════════════════
+
     if submitted:
+
 
         if (
 
@@ -2637,7 +2549,9 @@ def data_entry_form(
             mgr_name,
 
             "Floated Date":
-            str(floated_date),
+            str(
+                floated_date
+            ),
 
             "Floated By":
             floated_by,
@@ -2689,7 +2603,9 @@ def data_entry_form(
             no_reg,
 
             "Interview Date":
-            str(interview_date),
+            str(
+                interview_date
+            ),
 
             **parts,
 
@@ -2732,9 +2648,7 @@ def data_entry_form(
 
         if is_edit:
 
-            data[
-                edit_idx
-            ] = row
+            data[edit_idx] = row
 
             st.success(
                 "✅ Entry updated!"
@@ -2743,33 +2657,30 @@ def data_entry_form(
 
         else:
 
-            data.append(
-                row
-            )
+            data.append(row)
 
-            push_row(
-                row
-            )
+            push_row(row)
 
             st.success(
                 "✅ Entry submitted!"
             )
 
 
-        save_data(
-            data
-        )
+        save_data(data)
 
 
         st.session_state.page = (
             "preview"
         )
 
+
         st.session_state.edit_row_idx = (
             None
         )
 
+
         _update_token()
+
 
         st.rerun()
 
@@ -2823,13 +2734,11 @@ def page_preview(
     )
 
 
+    # MANAGER ONLY DATA
     if not admin_view:
 
-        if (
-            "Submitted By"
-            not in
-            df.columns
-        ):
+
+        if "Submitted By" not in df.columns:
 
             st.error(
 
@@ -2849,15 +2758,16 @@ def page_preview(
 
             )
 
+
             return
 
 
         df = df[
 
-            df[
-                "Submitted By"
-            ]
+            df["Submitted By"]
+
             ==
+
             st.session_state.username
 
         ].reset_index(
@@ -2866,6 +2776,7 @@ def page_preview(
 
 
         if df.empty:
+
 
             st.info(
                 "No entries yet."
@@ -2892,9 +2803,9 @@ def page_preview(
             return
 
 
-    # ═══════════════════════════════════════════
+    # ═══════════════════════════════════════════════
     # FILTERS
-    # ═══════════════════════════════════════════
+    # ═══════════════════════════════════════════════
 
     with st.expander(
 
@@ -2904,9 +2815,11 @@ def page_preview(
 
     ):
 
+
         with st.form(
             "filter_form"
         ):
+
 
             st.markdown(
                 "**Text Search**"
@@ -3257,6 +3170,7 @@ def page_preview(
 
         if apply_clicked:
 
+
             st.session_state.active_filters = dict(
 
                 f_co=f_co,
@@ -3321,9 +3235,7 @@ def page_preview(
             st.rerun()
 
 
-    # ═══════════════════════════════════════════
     # DEFAULT FILTERS
-    # ═══════════════════════════════════════════
 
     af = st.session_state.get(
         "active_filters"
@@ -3388,257 +3300,206 @@ def page_preview(
     flt = df.copy()
 
 
+    # TEXT FILTERS
+
     if af["f_co"]:
 
         flt = flt[
-
-            flt[
-                "Company Name"
-            ]
+            flt["Company Name"]
             .str.contains(
                 af["f_co"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_do"]:
 
         flt = flt[
-
-            flt[
-                "Company Domain"
-            ]
+            flt["Company Domain"]
             .str.contains(
                 af["f_do"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_jp"]:
 
         flt = flt[
-
-            flt[
-                "Job Profile"
-            ]
+            flt["Job Profile"]
             .str.contains(
                 af["f_jp"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_jl"]:
 
         flt = flt[
-
-            flt[
-                "Job Location"
-            ]
+            flt["Job Location"]
             .str.contains(
                 af["f_jl"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_mn"]:
 
         flt = flt[
-
-            flt[
-                "Manager Name"
-            ]
+            flt["Manager Name"]
             .str.contains(
                 af["f_mn"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_sp"]:
 
         flt = flt[
-
-            flt[
-                "Specialization"
-            ]
+            flt["Specialization"]
             .str.contains(
                 af["f_sp"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_sc"]:
 
         flt = flt[
-
-            flt[
-                "School"
-            ]
+            flt["School"]
             .str.contains(
                 af["f_sc"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_pr"]:
 
         flt = flt[
-
-            flt[
-                "Program"
-            ]
+            flt["Program"]
             .str.contains(
                 af["f_pr"],
                 case=False,
                 na=False
             )
-
         ]
 
 
     if af["f_re"]:
 
         flt = flt[
-
-            flt[
-                "Remarks"
-            ]
+            flt["Remarks"]
             .str.contains(
                 af["f_re"],
                 case=False,
                 na=False
             )
-
         ]
 
+
+    # MULTI SELECT FILTERS
 
     if af["f_st"]:
 
         flt = flt[
-
             flt[
                 "Company Current Status"
             ]
             .isin(
                 af["f_st"]
             )
-
         ]
 
 
     if af["f_ba"]:
 
         flt = flt[
-
-            flt[
-                "Batch"
-            ]
+            flt["Batch"]
             .isin(
                 af["f_ba"]
             )
-
         ]
 
 
     if af["f_fb"]:
 
         flt = flt[
-
-            flt[
-                "Floated By"
-            ]
+            flt["Floated By"]
             .isin(
                 af["f_fb"]
             )
-
         ]
 
 
     if af["f_ot"]:
 
         flt = flt[
-
-            flt[
-                "Opportunity Type"
-            ]
+            flt["Opportunity Type"]
             .isin(
                 af["f_ot"]
             )
-
         ]
 
 
     if af["f_cn"]:
 
         flt = flt[
-
-            flt[
-                "Core/Non-Core"
-            ]
+            flt["Core/Non-Core"]
             .isin(
                 af["f_cn"]
             )
-
         ]
 
 
     if af["f_se"]:
 
         flt = flt[
-
             flt[
                 "Selection Confirmation Email"
             ]
             .isin(
                 af["f_se"]
             )
-
         ]
 
 
     if af["f_sb"]:
 
         flt = flt[
-
-            flt[
-                "Submitted By"
-            ]
+            flt["Submitted By"]
             .isin(
                 af["f_sb"]
             )
-
         ]
 
 
-    if af["f_fdf"] and "Floated Date" in flt.columns:
+    # DATE FILTERS
+
+    if (
+        af["f_fdf"]
+        and
+        "Floated Date"
+        in flt.columns
+    ):
 
         flt = flt[
 
             pd.to_datetime(
 
-                flt[
-                    "Floated Date"
-                ],
+                flt["Floated Date"],
 
                 errors="coerce"
 
@@ -3653,15 +3514,18 @@ def page_preview(
         ]
 
 
-    if af["f_fdt"] and "Floated Date" in flt.columns:
+    if (
+        af["f_fdt"]
+        and
+        "Floated Date"
+        in flt.columns
+    ):
 
         flt = flt[
 
             pd.to_datetime(
 
-                flt[
-                    "Floated Date"
-                ],
+                flt["Floated Date"],
 
                 errors="coerce"
 
@@ -3676,15 +3540,18 @@ def page_preview(
         ]
 
 
-    if af["f_idf"] and "Interview Date" in flt.columns:
+    if (
+        af["f_idf"]
+        and
+        "Interview Date"
+        in flt.columns
+    ):
 
         flt = flt[
 
             pd.to_datetime(
 
-                flt[
-                    "Interview Date"
-                ],
+                flt["Interview Date"],
 
                 errors="coerce"
 
@@ -3699,15 +3566,18 @@ def page_preview(
         ]
 
 
-    if af["f_idt"] and "Interview Date" in flt.columns:
+    if (
+        af["f_idt"]
+        and
+        "Interview Date"
+        in flt.columns
+    ):
 
         flt = flt[
 
             pd.to_datetime(
 
-                flt[
-                    "Interview Date"
-                ],
+                flt["Interview Date"],
 
                 errors="coerce"
 
@@ -3721,6 +3591,8 @@ def page_preview(
 
         ]
 
+
+    # NUMBER FILTERS
 
     if (
 
@@ -3751,7 +3623,8 @@ def page_preview(
                     errors="coerce"
                 )
 
-                if x != "Not Described"
+                if x !=
+                "Not Described"
 
                 else None
 
@@ -3803,8 +3676,7 @@ def page_preview(
 
         .rename(
             columns={
-                "index":
-                "_oi"
+                "index": "_oi"
             }
         )
 
@@ -3836,8 +3708,7 @@ def page_preview(
         file_name=
 
         f"placement_report_"
-        f"{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-        f".xlsx",
+        f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx",
 
         mime=
 
@@ -3867,11 +3738,13 @@ def page_preview(
     )
 
 
-    # ═══════════════════════════════════════════
     # DELETE CONFIRMATION
-    # ═══════════════════════════════════════════
 
-    if st.session_state.confirm_del is not None:
+    if (
+        st.session_state.confirm_del
+        is not None
+    ):
+
 
         oi = (
             st.session_state.confirm_del
@@ -3920,9 +3793,11 @@ def page_preview(
 
             ):
 
+
                 all_d.pop(
                     oi
                 )
+
 
                 save_data(
                     all_d
@@ -3952,9 +3827,11 @@ def page_preview(
 
             ):
 
+
                 st.session_state.confirm_del = (
                     None
                 )
+
 
                 st.rerun()
 
@@ -3962,9 +3839,7 @@ def page_preview(
         st.divider()
 
 
-    # ═══════════════════════════════════════════
-    # FULL DATA TABLE
-    # ═══════════════════════════════════════════
+    # FULL TABLE
 
     st.markdown(
         "#### 📊 Full Data Table"
@@ -3989,9 +3864,7 @@ def page_preview(
 
         height=min(
 
-            60
-            +
-            35 * len(flt),
+            60 + 35 * len(flt),
 
             500
 
@@ -4082,9 +3955,11 @@ def page_preview(
             w
         )
 
-        for c, w in SHOW_COLS
+        for c, w
+        in SHOW_COLS
 
-        if c in disp.columns
+        if c
+        in disp.columns
 
     ]
 
@@ -4092,8 +3967,8 @@ def page_preview(
     col_names = [
 
         c
-
-        for c, _ in SHOW_COLS
+        for c, _
+        in SHOW_COLS
 
     ]
 
@@ -4101,19 +3976,21 @@ def page_preview(
     col_widths = [
 
         w
-
-        for _, w in SHOW_COLS
+        for _, w
+        in SHOW_COLS
 
     ]
 
 
     all_widths = (
+
         col_widths
         +
         [
             0.6,
             0.6
         ]
+
     )
 
 
@@ -4129,6 +4006,8 @@ def page_preview(
     )
 
 
+    # HEADER
+
     hcols = st.columns(
         all_widths
     )
@@ -4142,20 +4021,26 @@ def page_preview(
 
     ):
 
+
         hc.markdown(
 
             f"<div style='font-size:.72rem;"
-            f"font-weight:700;color:#2d6a9f;"
+            f"font-weight:700;"
+            f"color:#2d6a9f;"
             f"padding:4px 2px;"
             f"border-bottom:2px solid #2d6a9f'>"
-            f"{lbl}</div>",
+            f"{lbl}"
+            f"</div>",
 
             unsafe_allow_html=True
 
         )
 
 
+    # DATA ROWS
+
     for _, row in flt.iterrows():
+
 
         oi = int(
             row["_oi"]
@@ -4168,8 +4053,11 @@ def page_preview(
 
 
         for ci, cname in enumerate(
+
             col_names
+
         ):
+
 
             val = str(
 
@@ -4183,9 +4071,7 @@ def page_preview(
 
             dv = (
 
-                val[:26]
-                +
-                "…"
+                val[:26] + "…"
 
                 if len(val) > 26
 
@@ -4201,16 +4087,21 @@ def page_preview(
                 f"border-bottom:1px solid #eef1f7;"
                 f"line-height:1.3'>"
                 f"<span title='{val}'>"
-                f"{dv}</span></div>",
+                f"{dv}"
+                f"</span>"
+                f"</div>",
 
                 unsafe_allow_html=True
 
             )
 
 
+        # EDIT BUTTON
+
         with rcols[
             len(col_names)
         ]:
+
 
             if st.button(
 
@@ -4227,22 +4118,29 @@ def page_preview(
 
             ):
 
+
                 st.session_state.edit_row_idx = (
                     oi
                 )
+
 
                 st.session_state.page = (
                     "edit_entry"
                 )
 
+
                 _update_token()
+
 
                 st.rerun()
 
 
+        # DELETE BUTTON
+
         with rcols[
             len(col_names) + 1
         ]:
+
 
             if st.button(
 
@@ -4251,15 +4149,15 @@ def page_preview(
                 key=
                 f"dl_{oi}",
 
-                use_container_width=True,
-
-                help="Delete"
+                use_container_width=True
 
             ):
+
 
                 st.session_state.confirm_del = (
                     oi
                 )
+
 
                 st.rerun()
 
@@ -4292,12 +4190,10 @@ def page_manager_home():
     name = (
 
         load_users()
-
         .get(
             uname,
             {}
         )
-
         .get(
             "name",
             uname
@@ -4358,14 +4254,11 @@ def page_manager_home():
         s = sum(
 
             int(
-
                 r.get(
                     "Final Selection",
                     0
                 )
-
                 or 0
-
             )
 
             for r in my
@@ -4433,11 +4326,14 @@ def page_manager_home():
 
         ):
 
+
             st.session_state.page = (
                 "data_entry"
             )
 
+
             _update_token()
+
 
             st.rerun()
 
@@ -4452,11 +4348,14 @@ def page_manager_home():
 
         ):
 
+
             st.session_state.page = (
                 "preview"
             )
 
+
             _update_token()
+
 
             st.rerun()
 
@@ -4467,7 +4366,7 @@ def page_manager_home():
 
 def main():
 
-    # Not logged in
+    # NOT LOGGED IN
     if not st.session_state.logged_in:
 
         page_login()
@@ -4475,7 +4374,7 @@ def main():
         return
 
 
-    # Logged in
+    # SIDEBAR
     render_sidebar()
 
 
@@ -4484,16 +4383,19 @@ def main():
     role = st.session_state.role
 
 
+    # ADMIN HOME
     if pg == "admin_home":
 
         page_admin_home()
 
 
+    # MANAGE MANAGERS
     elif pg == "manage_managers":
 
         page_manage_managers()
 
 
+    # MANAGE ADMINS
     elif pg == "manage_admins":
 
         if role == "super_admin":
@@ -4507,6 +4409,7 @@ def main():
             )
 
 
+    # ADMIN REPORTS
     elif pg == "admin_reports":
 
         page_preview(
@@ -4514,16 +4417,19 @@ def main():
         )
 
 
+    # MANAGER HOME
     elif pg == "manager_home":
 
         page_manager_home()
 
 
+    # NEW DATA ENTRY
     elif pg == "data_entry":
 
         data_entry_form()
 
 
+    # EDIT ENTRY
     elif pg == "edit_entry":
 
         idx = (
@@ -4538,8 +4444,7 @@ def main():
                 prefill=
                 load_data()[idx],
 
-                edit_idx=
-                idx
+                edit_idx=idx
 
             )
 
@@ -4554,6 +4459,7 @@ def main():
             st.rerun()
 
 
+    # MANAGER REPORTS
     elif pg == "preview":
 
         page_preview(
